@@ -140,10 +140,17 @@ public class InszValidator: IInszValidator
     /// <param name="inszString">The INSZ number as a string.</param>
     /// <param name="validationResults">The list to add validation errors to.</param>
     /// <remarks>
-    /// Sequence numbers 000 and 999 are considered invalid as they are reserved values.
+    /// RN (IT000): 001-998; 000 and 999 are never assigned.
+    /// BIS (KSZ "Registries: concepten en regels" par. 4.1): 001-999 for odd, 000-998 for even and 000-999 for unknown sex, so every
+    /// three-digit value is valid.
     /// </remarks>
     private static void CheckSequenceNumber(string inszString, List<ValidationError> validationResults)
     {
+        if (IsBisNumber(inszString))
+        {
+            return;
+        }
+
         var sequenceNumber = GetSequenceNumber(inszString);
         if (sequenceNumber == 0 || sequenceNumber == 999)
         {
@@ -156,68 +163,81 @@ public class InszValidator: IInszValidator
     /// </summary>
     /// <param name="inszString">The INSZ number as a string.</param>
     /// <param name="validationResults">Optional list to add validation errors to.</param>
-    /// <returns>A tuple containing the parsed DateTime (if valid) and the year.</returns>
+    /// <returns>A tuple containing the parsed DateTime (if a complete real date is encoded) and the year (if it can be asserted).</returns>
     /// <remarks>
-    /// Handles special cases for BIS numbers including unknown dates and adjusts for post-2000 dates.
-    /// BIS numbers use modified month values: +20 for unknown sex, +40 for known sex.
+    /// See docs/BelgiumRegistryRules.md (sections 2.2, 3.3 and 3.4) for the official sources of these rules.
+    /// RN: month 00 (unknown month; on overflow the day part is part of the counter, 00-99) and month known with day 00 are valid
+    /// and expose only the year. BIS: month field 20/40 = unknown month (Art. 5), 21-32/41-52 = real month + 20/40, and
+    /// 61-72 = creation date, month + 60 (Art. 5/1), which exposes neither a birth date nor a birth year.
     /// </remarks>
     private static (DateTime? dateTime, int? Year) CheckDateAndReturnDateData(string inszString, List<ValidationError>? validationResults = null)
     {
-        var year = GetBaseYear(inszString);
-        var isBisSexKnown = IsBisWithSexKnown(inszString);
-        var isBisSexUnknown = IsBisWithSexUnknown(inszString);
-        var isBis = IsBisNumber(inszString);
-        var month = GetMonthNumber(inszString);
+        var yearTwoDigits = int.Parse(GetYearString(inszString));
+        var monthField = GetMonthNumber(inszString);
         var day = GetDay(inszString);
-        
-        // Adjust month for BIS numbers
-        month = isBisSexKnown
-            ? month - 40
-            : isBisSexUnknown
-                ? month - 20 
-                : month;
-        
-        // Adjust year for post-2000 dates
-        var mode = CheckCheckSumAndReturnMode(inszString, []);
-        if (mode == ValidationMode.After2000)
+
+        // Century: the ordinary checksum means 19xx (18xx cannot be told apart), the prefixed-2 checksum means 20xx.
+        var year = GetBaseYear(inszString);
+        if (CheckCheckSumAndReturnMode(inszString, []) == ValidationMode.After2000)
         {
-            year += 100;;
-        }
-        
-        // Special case for BIS numbers with unknown month
-        if (isBis && month == 0 && day == 0) { 
-            return (null, year); // skip date validation, date is unknown but valid
-        }
-        
-        // Special case for BIS numbers with unknown year
-        if (GetYearString(inszString) == "00" && isBis && month == 0 && day is > 0 and <= 10) {
-            return (null, null); // skip date validation, date is unknown but valid
-        }
-        
-        // Special case for RR numbers with unknown date
-        if (!isBis && GetYearString(inszString) == "00" && month == 0 && day is 1)
-        {
-            return (null, null);
-        }
-        
-        // Special case for RR numbers with known year but unknown month/day
-        if (!isBis && month == 0 && day is >= 0 and <= 10)
-        {
-            return (null, year);
+            year += 100;
         }
 
-        if (!DateTime.TryParseExact(
-                $"{year:D4}-{month:D2}-{day:D2}",
-                "yyyy-MM-dd",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var parsed))
+        // Whether the year can be asserted for unknown-month encodings: YY 00 with day >= 1 is the fictitious unknown date
+        // (IT000: 01-00-1900 / 01-00-2000) or the unknown-year series (BIS Art. 5), so no year is exposed.
+        int? YearForUnknownMonth() => yearTwoDigits == 0 && day >= 1 ? null : year;
+
+        (DateTime?, int?) Invalid()
         {
             validationResults?.Add(ValidationError.DateIsInvalid);
             return (null, null);
         }
-        return (parsed, parsed.Year);
-        
+
+        bool TryDate(int y, int m, int d, out DateTime parsed) => DateTime.TryParseExact(
+            $"{y:D4}-{m:D2}-{d:D2}",
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out parsed);
+
+        if (monthField <= 12)
+        {
+            // RN, unknown month: month 00, day 00-99.
+            if (monthField == 0)
+            {
+                return (null, YearForUnknownMonth());
+            }
+
+            // RN, known month, unknown day: yyMM00.
+            if (day == 0)
+            {
+                return (null, year);
+            }
+
+            return TryDate(year, monthField, day, out var rnDate) ? (rnDate, rnDate.Year) : Invalid();
+        }
+
+        if (IsBisCreationDate(inszString))
+        {
+            // Creation date (month + 60): must be a real date, but it is not a birth date.
+            return TryDate(year, monthField - 60, day, out _) ? (null, null) : Invalid();
+        }
+
+        if (!IsBisNumber(inszString))
+        {
+            return Invalid();
+        }
+
+        var month = IsBisWithSexKnown(inszString) ? monthField - 40 : monthField - 20;
+
+        // BIS Art. 5: unknown day/month => month field 20/40; the sixth digit is increased when the series is exhausted
+        // (no upper bound is stated), so any day part is accepted.
+        if (month == 0)
+        {
+            return (null, YearForUnknownMonth());
+        }
+
+        return TryDate(year, month, day, out var bisDate) ? (bisDate, bisDate.Year) : Invalid();
     }
 
     /// <summary>
@@ -238,8 +258,15 @@ public class InszValidator: IInszValidator
     /// Determines if the INSZ number is any type of BIS number.
     /// </summary>
     /// <param name="inszString">The INSZ number as a string.</param>
-    /// <returns>True if this is a BIS number (either with known or unknown sex).</returns>
-    internal static bool IsBisNumber(string inszString) => IsBisWithSexKnown(inszString) || IsBisWithSexUnknown(inszString);
+    /// <returns>True if this is a BIS number (known sex, unknown sex, or creation-date number).</returns>
+    internal static bool IsBisNumber(string inszString) => IsBisWithSexKnown(inszString) || IsBisWithSexUnknown(inszString) || IsBisCreationDate(inszString);
+
+    /// <summary>
+    /// Determines if the INSZ number is a BIS number created without any basic identification data (KB 22 June 2010, Art. 5/1).
+    /// </summary>
+    /// <param name="inszString">The INSZ number as a string.</param>
+    /// <returns>True if the month field is 61-72 (creation month + 60). The date part is then the creation date, not a birth date.</returns>
+    internal static bool IsBisCreationDate(string inszString) => GetMonthNumber(inszString) >= 61 && GetMonthNumber(inszString) <= 72;
     
     /// <summary>
     /// Extracts the year portion from an INSZ number as a string.

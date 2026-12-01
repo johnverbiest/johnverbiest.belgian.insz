@@ -93,14 +93,16 @@ if (result.IsValid)
 INSZ numbers follow the format: **YYMMDD-NNN-CC**
 
 - **YY**: Birth year (last two digits)
-- **MM**: Birth month (01-12, modified for BIS numbers)
-- **DD**: Birth day (01-31)
-- **NNN**: Sequence number (001-998)
+- **MM**: Birth month (00-12; 20-32, 40-52 and 61-72 for BIS numbers)
+- **DD**: Birth day (01-31; 00 and higher placeholders for unknown/overflow dates, see `docs/BelgiumRegistryRules.md`)
+- **NNN**: Sequence number (RRN 001-998, BIS 000-999)
 - **CC**: Check digits (modulo 97 checksum)
 
 ### Century Determination
 
 The library automatically determines the correct century (1900s vs 2000s) using the checksum validation method.
+
+**Limitation:** the checksum cannot tell the 1800s from the 1900s (both use the same series, per the official IT000 document), so any number that passes the pre-2000 checksum is reported as 19xx. A person born in the 1800s will therefore get a birth year 100 years too late.
 
 ### BIS Numbers
 
@@ -108,8 +110,9 @@ BIS (Bis-nummer) numbers are special identification numbers for individuals not 
 
 - **Month +20**: BIS number with unknown sex (e.g., month 23 = March with unknown sex)
 - **Month +40**: BIS number with known sex (e.g., month 43 = March with known sex)
+- **Month +60**: BIS number created without any basic identification data (e.g., month 63 = March); the date is the creation date of the number, so no birth date or year is exposed
 
-For BIS numbers with known sex, the sequence number determines gender (even = female, odd = male).
+For BIS numbers with known sex, the sequence number determines gender (even = female, odd = male). BIS sequence numbers may be 000-999; Rijksregisternummers use 001-998.
 
 ## Validation Rules
 

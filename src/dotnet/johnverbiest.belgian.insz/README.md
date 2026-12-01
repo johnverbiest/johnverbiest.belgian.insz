@@ -349,7 +349,7 @@ An INSZ number consists of 11 digits with the following structure:
 ```
 YY MM DD SSS CC
 │  │  │  │   └─ Check digits (2 digits)
-│  │  │  └───── Sequence number (3 digits, 001-998)
+│  │  │  └───── Sequence number (3 digits)
 │  │  └──────── Day of birth (2 digits)
 │  └─────────── Month of birth or month placeholder (2 digits)
 └────────────── Year of birth (2 digits)
@@ -357,16 +357,16 @@ YY MM DD SSS CC
 
 ### Month Encoding
 
-- **00-12**: Regular RRN with known sex
-- **20-32**: BIS number with known sex (month + 20)
-- **40-52**: Regular RRN with unknown sex (month + 40)
-- **60-72**: BIS number with unknown sex (month + 60)
+- **00-12**: Regular RRN (month `00` = unknown month, see the IT000 incomplete-date rules in `docs/BelgiumRegistryRules.md`). The sex is always derived from the sequence number (odd = male, even = female)
+- **20-32**: BIS number with sex unknown at issuance (real month + 20; `20` = month unknown)
+- **40-52**: BIS number with sex known at issuance (real month + 40; `40` = month unknown). The sex is derived from the sequence number (odd = male, even = female)
+- **61-72**: BIS number created when no basic identification data is known (real month + 60). The date part is the *creation date* of the number, not a birth date: no birth date and no birth year are exposed, and the sex cannot be derived (reported as `Unknown`)
 
 ### Sequence Number
 
 - **Odd numbers (001, 003, 005, ...)**: Male
 - **Even numbers (002, 004, 006, ...)**: Female
-- **Range**: 001-998
+- **Range**: RRN 001-998 (000 and 999 are never assigned); BIS 000-999 (all values are valid; parity gives the sex only when the sex is known at issuance)
 
 ### Checksum
 
@@ -547,7 +547,7 @@ Enumeration of possible validation errors.
 | `ChecksumIsInvalid` | The checksum validation failed. |
 | `InputIsWrongLength` | The input is not exactly 11 digits. |
 | `DateIsInvalid` | The date portion is not a valid date. |
-| `InvalidSequenceNumber` | The sequence number is 000 or 999 (reserved values). |
+| `InvalidSequenceNumber` | The sequence number is 000 or 999 for a Rijksregisternummer (these are never assigned; for BIS numbers all values 000-999 are valid). |
 
 ### Sex Enum
 
@@ -840,14 +840,17 @@ The validator performs the following checks:
 1. **Format Validation**: Must be 11 numeric digits (formatting characters are automatically stripped)
 2. **Checksum Validation**: Modulo 97 validation with support for both pre-2000 and post-2000 birth dates
 3. **Date Validation**: The first 6 digits must form a valid date (with special handling for BIS numbers)
-4. **Sequence Number Validation**: Must be between 001 and 998 (000 and 999 are reserved)
+4. **Sequence Number Validation**: Rijksregisternummers must be between 001 and 998 (000 and 999 are never assigned); BIS numbers may use 000-999
 5. **BIS Number Detection**: Correctly identifies and validates BIS numbers with modified month values
 
 ### Special Cases
 
-- **BIS Numbers with Unknown Date**: Month 00, Day 00 (birth date unknown but valid)
-- **BIS Numbers with Unknown Year**: Year 00, specific day patterns (partial date information)
+- **BIS Numbers with Unknown Day/Month**: Month field 20/40 (Art. 5 of the Royal Decree of 8 February 1991); the day part is 00 or the incremented value used when a series is exhausted. Only the year is exposed
+- **BIS Numbers Without Any Basic Identification Data**: Month field 61-72 (real month + 60, Art. 5/1 of the Royal Decree of 22 June 2010). The date is the creation date of the number; no birth date or year is exposed
+- **BIS Numbers with Unknown Year**: Year 00 with month field 20/40 and a non-zero day part (Art. 5)
 - **Post-2000 Dates**: Automatic detection based on checksum calculation
+- **Incomplete Registry Number (RRN) Dates**: Month 00 with a day placeholder means the date is incomplete or the counter overflowed (no birth date is exposed); `000001` is the fictitious unknown date (no year). See [`docs/BelgiumRegistryRules.md`](../../../docs/BelgiumRegistryRules.md) for the official rules and sources
+- **Century Limitation**: the 1800s and 1900s share one checksum series (official IT000 document), so numbers passing the pre-2000 checksum are reported as 19xx; a person born in the 1800s gets a birth year 100 years too late
 
 ## 🎯 Features
 

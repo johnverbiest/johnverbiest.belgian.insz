@@ -55,7 +55,7 @@ export class InszValidator implements IInszValidator {
         }
         
         // Validate sequence number and parse Sex
-        const sex = this.validateSequenceNumberAndParseSex(insz, birthDayData.isSexUnknown);
+        const sex = this.validateSequenceNumberAndParseSex(insz, birthDayData.isBis, birthDayData.isSexUnknown);
         if (sex === null) {
             return {
                 isValid: false,
@@ -74,9 +74,18 @@ export class InszValidator implements IInszValidator {
         };
     }
     
-    private static validateSequenceNumberAndParseSex(insz: string, isSexUnknown: boolean): Sex | null {
+    /**
+     * Validates the sequence number and derives the sex.
+     * - RN: 001-998 (IT000); 000 and 999 are never assigned. Parity defines the sex (odd = male, even = female).
+     * - BIS: 000-999 are all valid (KSZ "Registries: concepten en regels" par. 4.1: 001-999 odd, 000-998 even, 000-999 for unknown sex).
+     *   Parity gives the sex only when the sex was known at issuance (month field 40-52).
+     */
+    private static validateSequenceNumberAndParseSex(insz: string, isBis: boolean, isSexUnknown: boolean): Sex | null {
         const seqNumberPart = parseInt(insz.substring(6, 9));
-        if (isNaN(seqNumberPart) || seqNumberPart < 1 || seqNumberPart > 998) {
+        if (isNaN(seqNumberPart)) {
+            return null;
+        }
+        if (!isBis && (seqNumberPart < 1 || seqNumberPart > 998)) {
             return null;
         }
         
@@ -87,84 +96,71 @@ export class InszValidator implements IInszValidator {
                 : Sex.Male;
     }
     
+    private static isValidCalendarDate(year: number, month: number, day: number): boolean {
+        const date = new Date(year, month - 1, day);
+        return date.getFullYear() === year && date.getMonth() + 1 === month && date.getDate() === day;
+    }
+    
+    /**
+     * Interprets the YYMMDD part. See docs/BelgiumRegistryRules.md (sections 2.2, 3.3 and 3.4) for the sources.
+     * Returns null when the date part is not a valid encoding.
+     */
     private static validateDateAndReturnBirthDayData(insz: string, mode: InszMode): { birthDate: Date | null; isBis: boolean, birthYear: number | null, isSexUnknown: boolean } | null {
-        const yearPart = insz.substring(0, 2);
-        const monthPart = insz.substring(2, 4);
-        const dayPart = insz.substring(4, 6);
-        
-        const day = parseInt(dayPart);
-        const monthPlaceHolder = parseInt(monthPart);
-        const yearTwoDigits = parseInt(yearPart);
+        const yearTwoDigits = parseInt(insz.substring(0, 2));
+        const monthField = parseInt(insz.substring(2, 4));
+        const day = parseInt(insz.substring(4, 6));
         const year = mode === InszMode.Pre2000 ? 1900 + yearTwoDigits : 2000 + yearTwoDigits;
         
-        const isRrn = monthPlaceHolder >= 0 && monthPlaceHolder <= 12
-        const isSexKnown = isRrn || (monthPlaceHolder >= 40 && monthPlaceHolder <= 52);
-        const isSexUnknown = monthPlaceHolder >= 20 && monthPlaceHolder <= 32;
-        const isRrnOnlyYearKnown = isRrn && monthPlaceHolder == 0 && day == 0;
-        const isRrnNothingKnown = isRrn && yearTwoDigits == 0 && monthPlaceHolder == 0 && day >=1 && day <=10;
+        const isRrn = monthField >= 0 && monthField <= 12;
+        const isBisSexUnknown = monthField >= 20 && monthField <= 32;
+        const isBisSexKnown = monthField >= 40 && monthField <= 52;
+        // KB 22 June 2010, Art. 5/1: no basic identification data known => first group is the creation date, month + 60.
+        const isBisCreationDate = monthField >= 61 && monthField <= 72;
         
-        if (!(isSexKnown || isSexUnknown)) { // Invalid month
-            return null;
-        }
-        
-        const month = isRrn 
-            ? monthPlaceHolder 
-            : isSexUnknown
-                ? monthPlaceHolder - 20
-                : monthPlaceHolder - 40;
-        
-        
-        // Handle partially known date (BIS)
-        if (!isRrn && month == 0) { // Bis Partially known date
-            if (day == 0) { // If the day is also 0, we only have a valid year
-                return {
-                    isBis: !isRrn,
-                    isSexUnknown: isSexUnknown,
-                    birthYear: year,
-                    birthDate: null
-                };
-            } else if (yearTwoDigits == 0 && day > 0 && day <= 10) { // If the day is between 1 and 10, we don't know the year
-                return {
-                    isBis: !isRrn,
-                    isSexUnknown: isSexUnknown,
-                    birthDate: null,
-                    birthYear: null,
-                };
-            } else { // Invalid day for bis
+        if (isRrn) {
+            // IT000 / IT101 / KSZ par. 4.1: unknown month => month 00, and (on overflow) the day part becomes part of the counter (00-99).
+            if (monthField === 0) {
+                // YY 00 00 01.. is the fictitious unknown date (01-00-1900 / 01-00-2000) or its overflow: no year can be asserted.
+                const yearKnown = !(yearTwoDigits === 0 && day >= 1);
+                return { isBis: false, isSexUnknown: false, birthYear: yearKnown ? year : null, birthDate: null };
+            }
+            // KSZ par. 4.1: month known, day unknown => yyMM00. Only the year is exposed.
+            if (day === 0) {
+                return { isBis: false, isSexUnknown: false, birthYear: year, birthDate: null };
+            }
+            if (!this.isValidCalendarDate(year, monthField, day)) {
                 return null;
             }
+            return { isBis: false, isSexUnknown: false, birthYear: year, birthDate: new Date(year, monthField - 1, day) };
         }
         
-        // Handle partially known date (RRN)
-        if (isRrnOnlyYearKnown) {
-            return {
-                isBis: !isRrn,
-                isSexUnknown: isSexUnknown,
-                birthYear: year,
-                birthDate: null
-            };
-        }
-        if (isRrnNothingKnown) {
-            return {
-                isBis: !isRrn,
-                isSexUnknown: isSexUnknown,
-                birthYear: null,
-                birthDate: null
-            };
+        if (isBisCreationDate) {
+            // The date is a creation date, not a birth date: expose neither a birth date nor a birth year. The decree says nothing about sex, so it is reported as Unknown.
+            if (!this.isValidCalendarDate(year, monthField - 60, day)) {
+                return null;
+            }
+            return { isBis: true, isSexUnknown: true, birthYear: null, birthDate: null };
         }
         
-        // Validate full date
-        const birthDate = new Date(year, month - 1, day);
-        if (birthDate.getFullYear() !== year || birthDate.getMonth() + 1 !== month || birthDate.getDate() !== day) {
+        if (!(isBisSexUnknown || isBisSexKnown)) { // Invalid month field
             return null;
         }
         
-        return {
-            birthDate: birthDate,
-            isBis: !isRrn,
-            isSexUnknown: isSexUnknown,
-            birthYear: year
-        };
+        const isSexUnknown = isBisSexUnknown;
+        const month = isSexUnknown ? monthField - 20 : monthField - 40;
+        
+        // KB 8 Feb 1991, Art. 5: unknown day/month => month field 20/40 and date digits 4-6 zero; unknown year => 00 20/40 01.
+        // When the series is exhausted the sixth digit is increased (no upper bound is stated), so any day part is accepted.
+        if (month === 0) {
+            const yearKnown = !(yearTwoDigits === 0 && day >= 1);
+            return { isBis: true, isSexUnknown: isSexUnknown, birthYear: yearKnown ? year : null, birthDate: null };
+        }
+        
+        // Known month: a real calendar date (KSZ practice: unknown day/month are replaced by 01).
+        if (!this.isValidCalendarDate(year, month, day)) {
+            return null;
+        }
+        return { isBis: true, isSexUnknown: isSexUnknown, birthYear: year, birthDate: new Date(year, month - 1, day) };
     }
     
     private static validateChecksumAndReturnMode(insz: string): InszMode | null {
@@ -194,7 +190,7 @@ export class InszValidator implements IInszValidator {
     private static inszInputToString(inszInput: string | number | InszNumber): string {
         if (typeof inszInput === 'string') {
             return inszInput
-                .replace(/[ -./_]+/g, "");
+                .replace(/[ \-./_]+/g, "");
         } else if (typeof inszInput === 'number') {
             return inszInput.toString().padStart(11, '0');
         } else {
