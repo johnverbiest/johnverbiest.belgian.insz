@@ -24,6 +24,9 @@ describe("InszValidatorTests", () => {
             if (testCase.expected.isValid !== undefined) {
                 expect(result.isValid).toBe(testCase.expected.isValid);
             }
+            if (testCase.expected.errors !== undefined) {
+                expect([...result.validationErrors].map(String).sort()).toEqual([...testCase.expected.errors].sort());
+            }
         });
     }
 
@@ -41,6 +44,10 @@ describe("InszValidatorTests", () => {
 
     describe("Post-2000 BIS Vectors", () => {
         GetVector('post2000-bis-tests.json').testCases.forEach((testCase) => runTest(testCase))
+    });
+
+    describe("Input handling and validation error vectors", () => {
+        GetVector('validation-errors-tests.json').testCases.forEach((testCase) => runTest(testCase))
     });
     
 });

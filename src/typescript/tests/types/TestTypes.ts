@@ -2,6 +2,7 @@
 
 export interface Expected {
     isValid?: boolean;
+    errors?: string[];
     birthDate?: string;
     birthYear?: number;
     isBis?: boolean;

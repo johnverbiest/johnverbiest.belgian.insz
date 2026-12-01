@@ -31,7 +31,7 @@
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     
     <!-- Release Notes -->
-    <PackageReleaseNotes>Initial .NET release (v0.1.0) with full INSZ/NISS validation, BIS number support, and data extraction capabilities. Version 1.0.0 will include npm package.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.0 (breaking): validation follows the official Belgian rules (incomplete dates, BIS sequence numbers 000-999, BIS creation-date numbers); nothing throws for bad input; stricter ASCII-digit input; consistent error list; immutable InszNumber with value equality. See CHANGELOG.md.</PackageReleaseNotes>
     
     <!-- Documentation -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

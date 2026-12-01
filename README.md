@@ -17,21 +17,20 @@ An INSZ number is also known as:
 
 See [BelgiumRegistryRules.md](docs/BelgiumRegistryRules.md) for a summary of the authoritative rules.
 
-## CI/CD and Deployment
+## Packages
 
-This project uses GitHub Actions for continuous integration and deployment:
+| Package | Source | Docs |
+|---------|--------|------|
+| [NuGet `johnverbiest.belgian.insz`](https://www.nuget.org/packages/johnverbiest.belgian.insz/) (.NET Standard 2.0) | [`src/dotnet`](src/dotnet) | [README](src/dotnet/johnverbiest.belgian.insz/README.md), [changelog](src/dotnet/johnverbiest.belgian.insz/CHANGELOG.md) |
+| [npm `johnverbiest.belgian.insz`](https://www.npmjs.com/package/johnverbiest.belgian.insz) (TypeScript) | [`src/typescript`](src/typescript) | [README](src/typescript/README.md) |
 
-- **Pull Requests**: Automated validation including build, test, code formatting, and security scans
-- **Master Branch**: Automatic deployment to NuGet.org and GitHub releases
-- **Build Status**: Test results are reported directly in GitHub for easy tracking
+Both packages behave identically: they follow [BelgiumRegistryRules.md](docs/BelgiumRegistryRules.md) and pass the shared
+[test vectors](test-vectors/README.md).
 
-### Deployment Process
+## CI/CD and deployment
 
-When code is pushed to the `master` branch:
-1. Build and test validation
-2. NuGet package creation and validation
-3. Automatic publishing to [NuGet.org](https://www.nuget.org/packages/JohnVerbiest.Belgium.Insz/)
-4. GitHub release creation with version tags and artifacts
-
-For deployment setup instructions, see [DEPLOYMENT_SETUP.md](docs/DEPLOYMENT_SETUP.md).
-
+GitHub Actions ([`build.yml`](.github/workflows/build.yml)) builds and tests both packages on every pull request. A push to `master`
+publishes both packages (NuGet and npm, via trusted publishing) and creates a GitHub release. Versions are calculated by GitVersion
+from the git history; put `+semver:major`, `+semver:minor` or `+semver:fix` in a merge commit message to choose the bump (the default
+is a patch bump). See [GITVERSION.md](GITVERSION.md), [.github/TRUSTED_PUBLISHING.md](.github/TRUSTED_PUBLISHING.md) and
+[.github/PIPELINE_SETUP.md](.github/PIPELINE_SETUP.md).

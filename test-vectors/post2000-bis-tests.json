@@ -123,19 +123,6 @@
         "because": "Month outside BIS ranges (Art.2)."
     },
     {
-        "testName": "Invalid — misused Art.5 marker",
-        "testDescription": "For unknown day/month, positions 4–6 must be 000.",
-        "input": "05400100291",
-        "expected": {
-          "isValid": false,
-          "isBis": null,
-          "birthDate": null,
-          "birthYear": null,
-          "sex": null
-        },
-        "because": "Violates Art.5: YY [4|2] 000 required."
-    },
-    {
         "testName": "Invalid — bogus Art.5 marker digit",
         "testDescription": "Third digit must be ‘4’ (sex known) or ‘2’ (sex unknown).",
         "input": "05300000152",
@@ -147,6 +134,50 @@
           "sex": null
         },
         "because": "Violates Art.5 marker rule."
+    },
+    {
+        "testName": "Valid BIS - creation date 2011 (month + 60), post-2000 checksum",
+        "testDescription": "Art. 5/1 number created on 2011-03-14: month field 63, first group is the creation date.",
+        "input": "11631412361",
+        "expected": {
+          "isValid": true,
+          "isBis": true,
+          "birthDate": null,
+          "birthYear": null,
+          "sex": "U"
+        },
+        "because": "Valid BIS: 11-63-14 = creation date 2011-03-14 (KB 22 Jun 2010, Art. 5/1); no birth date, no birth year, sex not derivable (reported as Unknown)."
+    },
+    {
+        "testName": "Invalid BIS - creation date 29 Feb 2011",
+        "testDescription": "Creation date must be a real calendar date; 2011 is not a leap year.",
+        "input": "11622912389",
+        "expected": {
+          "isValid": false
+        },
+        "because": "Invalid: 2011-02-29 does not exist (KB 22 Jun 2010, Art. 5/1)."
+    },
+    {
+        "testName": "Invalid BIS - month field 60",
+        "testDescription": "Month field 60 would mean month 00 + 60; a creation date always has a real month.",
+        "input": "11601412340",
+        "expected": {
+          "isValid": false
+        },
+        "because": "Invalid: month 60 is not a valid creation month (KB 22 Jun 2010, Art. 5/1: month 01-12 + 60)."
+    },
+    {
+        "testName": "Valid BIS - month field 40, day 01, year 2005 known",
+        "testDescription": "Art. 5 date digits incremented after exhaustion; the year stays known (formerly asserted invalid).",
+        "input": "05400100291",
+        "expected": {
+          "isValid": true,
+          "isBis": true,
+          "birthDate": null,
+          "birthYear": 2005,
+          "sex": "F"
+        },
+        "because": "Valid BIS: 05 40 01 = Art. 5 'unknown day/month' pattern with the sixth digit incremented (KB 8 Feb 1991 Art. 5), seq 002 (even = female)."
     }
 ]
 }

@@ -186,6 +186,141 @@
         "sex": null
       },
       "because": "Violates Art.5: third digit must be 4 (sex known) or 2 (sex unknown)."
+    },
+    {
+      "testName": "Valid BIS - sequence 000 (sex known, female)",
+      "testDescription": "For KSZ-registers the sequence range is 000-998 for even (female) numbers; 000 is valid for BIS (unlike RN).",
+      "input": "87491500071",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": "1987-09-15",
+        "birthYear": 1987,
+        "sex": "F"
+      },
+      "because": "Valid BIS: month 49 = 09 + 40 (sex known), seq 000 is valid for BIS and even = female (KSZ 'Registries: concepten en regels' v3.14, par. 4.1)."
+    },
+    {
+      "testName": "Valid BIS - sequence 999 (sex known, male)",
+      "testDescription": "For KSZ-registers the sequence range is 001-999 for odd (male) numbers; 999 is valid for BIS.",
+      "input": "87491599942",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": "1987-09-15",
+        "birthYear": 1987,
+        "sex": "M"
+      },
+      "because": "Valid BIS: month 49 = 09 + 40 (sex known), seq 999 is valid for BIS and odd = male (KSZ 'Registries: concepten en regels' v3.14, par. 4.1)."
+    },
+    {
+      "testName": "Valid BIS - sequence 999 (sex unknown)",
+      "testDescription": "For BIS numbers with unknown sex the sequence range is 000-999.",
+      "input": "87291599996",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": "1987-09-15",
+        "birthYear": 1987,
+        "sex": "U"
+      },
+      "because": "Valid BIS: month 29 = 09 + 20 (sex unknown), seq 999 valid (KSZ 'Registries: concepten en regels' v3.14, par. 4.1)."
+    },
+    {
+      "testName": "Valid BIS - creation date, no basic data known (month + 60)",
+      "testDescription": "Art. 5/1: when no basic identification data is known the first group is the creation date of the number and the month is increased by 60. No birth date or year may be exposed; the sex is not derivable (reported as Unknown).",
+      "input": "11631412361",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "U"
+      },
+      "because": "Valid BIS: 11-63-14 = creation date 2011-03-14 (month 03 + 60), KB 22 Jun 2010, Art. 5/1; post-2000 check digits."
+    },
+    {
+      "testName": "Valid BIS - creation date with the ordinary checksum",
+      "testDescription": "Art. 5/1 only says the check number is set per Art. 4; which variant applies to a creation date is not stated, so both are accepted.",
+      "input": "11631412332",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "U"
+      },
+      "because": "Valid BIS: month 63 = 03 + 60 (KB 22 Jun 2010, Art. 5/1); ordinary (pre-2000) check digits are also accepted because the sources do not say which variant applies."
+    },
+    {
+      "testName": "Valid BIS - creation date on a leap day",
+      "testDescription": "Creation date 2012-02-29 is a real calendar date.",
+      "input": "12622900534",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "U"
+      },
+      "because": "Valid BIS: 12-62-29 = creation date 2012-02-29 (month 02 + 60), KB 22 Jun 2010, Art. 5/1."
+    },
+    {
+      "testName": "Valid BIS - month field 40, day 01, year known (sixth digit incremented)",
+      "testDescription": "Art. 5: when the sequence is exhausted the sixth digit of the date is increased by one; the year stays known.",
+      "input": "87400100238",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": 1987,
+        "sex": "F"
+      },
+      "because": "Valid BIS: 87 40 01 = Art. 5 'unknown day/month' pattern after the sixth digit was incremented (KB 8 Feb 1991 Art. 5), seq 002 (even = female)."
+    },
+    {
+      "testName": "Valid BIS - month field 20, day 15, year known (overflow, no upper bound stated)",
+      "testDescription": "Art. 5 states no upper bound for the incremented day; any day part is accepted for month fields 20/40.",
+      "input": "87201500359",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": 1987,
+        "sex": "U"
+      },
+      "because": "Valid BIS: 87 20 15, month field 20 = unknown month, sex unknown; Art. 5 sets no upper bound for the incremented date digits (KB 8 Feb 1991 Art. 5)."
+    },
+    {
+      "testName": "Valid BIS - year unknown, day 15 (incremented unknown-year pattern)",
+      "testDescription": "Unknown-year BIS pattern 00 40 01, with the date digits incremented further.",
+      "input": "00401500420",
+      "expected": {
+        "isValid": true,
+        "isBis": true,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "F"
+      },
+      "because": "Valid BIS: 00 40 15 = Art. 5 unknown-year pattern with incremented date digits (KB 8 Feb 1991 Art. 5), seq 004 (even = female)."
+    },
+    {
+      "testName": "Invalid BIS - creation date with day 00",
+      "testDescription": "Art. 5/1 numbers contain a real creation date, so day 00 is not allowed.",
+      "input": "11630012393",
+      "expected": {
+        "isValid": false
+      },
+      "because": "Invalid: month 63 = creation month 03 (+60) but day 00 is not a calendar day (KB 22 Jun 2010, Art. 5/1)."
+    },
+    {
+      "testName": "Invalid BIS - month field 73",
+      "testDescription": "Month field above 72 is outside every defined encoding.",
+      "input": "11731412334",
+      "expected": {
+        "isValid": false
+      },
+      "because": "Invalid month: 73 is outside the defined ranges (00-12, 20-32, 40-52, 61-72)."
     }
   ]
 }

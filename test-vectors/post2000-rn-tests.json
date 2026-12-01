@@ -1,6 +1,6 @@
 {
   "name": "post-2000 RN validator tests",
-  "description": "Working and failing Belgian Rijksregisternummer (post-2000 rule). No BIS or special cases included; all months are 01–12 and we avoid BIS offsets (+20/+40). Uses post-2000 checksum calculation with 2-prefix.",
+  "description": "Working and failing Belgian Rijksregisternummer (post-2000 rule). No BIS numbers. Besides regular dates it covers the IT000 incomplete-birth-date encodings. Uses post-2000 checksum calculation with 2-prefix.",
   "testCases": [
     {
       "testName": "Valid male RN 2005",
@@ -173,17 +173,17 @@
       "because": "Invalid month: 13 is outside 01–12 and not a BIS offset."
     },
     {
-      "testName": "Invalid day 00",
-      "testDescription": "Rejects zero day values.",
-      "input": "05060000163",
+      "testName": "Valid RN 2005 - known month, unknown day (yyMM00)",
+      "testDescription": "Post-2000 variant of yyMM00cccss: month known, day unknown; only the year is exposed.",
+      "input": "05060000178",
       "expected": {
-        "isValid": false,
-        "isBis": null,
+        "isValid": true,
+        "isBis": false,
         "birthDate": null,
-        "birthYear": null,
-        "sex": null
+        "birthYear": 2005,
+        "sex": "M"
       },
-      "because": "Invalid day: 00 is not a valid calendar day for RN."
+      "because": "Valid RN: year 2005, month 06 known, day 00 unknown (KSZ 'Registries: concepten en regels' v3.14, par. 4.1: yyMM00cccss), seq 001 (odd = male), post-2000 checksum."
     },
     {
       "testName": "Invalid date non-leap year",
@@ -238,6 +238,32 @@
       "because": "Invalid sequence: 999 is not assigned for RN."
     },
     {
+      "testName": "Valid female RN 2005 - Year known, month unknown, day 02",
+      "testDescription": "Post-2000 variant of issue #16: year known, month 00, day placeholder 02.",
+      "input": "05000228877",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 2005,
+        "sex": "F"
+      },
+      "because": "Valid RN: year 2005, month 00 with day placeholder 02, seq 288 (even = female), correct checksum (post-2000)."
+    },
+    {
+      "testName": "Valid female RN 2000 - IT000 unknown birth date (01-00-2000)",
+      "testDescription": "IT000 prescribes the fictitious date 01001900 or 01002000 when nothing is known about the birth date; this is the 2000 variant (YYMMDD = 000001, post-2000 checksum).",
+      "input": "00000129295",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "F"
+      },
+      "because": "IT000: fictitious date 01-00-2000 (unknown birth date), seq 292 (even = female), correct checksum (post-2000)."
+    },
+    {
       "testName": "Invalid checksum",
       "testDescription": "Correct date and sequence but wrong modulo-97 checksum.",
       "input": "05061300162",
@@ -249,6 +275,45 @@
         "sex": null
       },
       "because": "Invalid checksum: digits base are fine but control digits are wrong."
+    },
+    {
+      "testName": "Valid RN 2005 - month 00, day 99",
+      "testDescription": "Post-2000 variant of the overflow range: day part 00-99 when the month is 00.",
+      "input": "05009928877",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 2005,
+        "sex": "F"
+      },
+      "because": "Valid RN: year 2005, month 00, day field 99 (KSZ 'Registries: concepten en regels' v3.14, par. 4.1), seq 288 (even = female), post-2000 checksum."
+    },
+    {
+      "testName": "Valid RN 2000 - year only, year 00 (00 00 00)",
+      "testDescription": "Year-only number for year 00 with the post-2000 checksum: the year is 2000.",
+      "input": "00000029129",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 2000,
+        "sex": "M"
+      },
+      "because": "Valid RN: YY 00 00 00 with the post-2000 checksum is the year-only encoding for 2000, seq 291 (odd = male)."
+    },
+    {
+      "testName": "Valid RN - year 00, month 00, day 05 asserts no year (post-2000 checksum)",
+      "testDescription": "Post-2000 checksum variant of the YY=00 overflow family; no birth year is exposed.",
+      "input": "00000529272",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "F"
+      },
+      "because": "Valid RN: 00 00 05 with post-2000 checksum; no birth year can be asserted. seq 292 (even = female)."
     }
   ]
 }

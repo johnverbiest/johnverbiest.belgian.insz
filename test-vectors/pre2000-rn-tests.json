@@ -1,6 +1,6 @@
 {
   "name": "pre-2000 RN validator tests",
-  "description": "Working and failing Belgian Rijksregisternummer (pre-2000 rule only). No BIS or special cases included; all months are 01–12 and we avoid BIS offsets (+20/+40).",
+  "description": "Working and failing Belgian Rijksregisternummer (pre-2000 rule only). No BIS numbers. Besides regular dates it covers the IT000 incomplete-birth-date encodings (month 00 with a day placeholder, and 00 00 01 for a completely unknown date).",
   "testCases": [
     {
       "testName": "Valid male RN 1985",
@@ -106,6 +106,97 @@
       },
       "because": "Valid RN: 01/00/1900 (unknown birth date encoding), seq 292 (even = female), correct checksum (pre-2000)."
     },
+    {
+      "testName": "Valid male RN 1991 - Year known, month unknown, day 02",
+      "testDescription": "Year is known, month is 00 and the day field holds a non-zero placeholder (02). Regression test for issue #16.",
+      "input": "91000228514",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1991,
+        "sex": "M"
+      },
+      "because": "Valid RN: year 1991, month 00 with day placeholder 02 (unknown month/day), seq 285 (odd = male), correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid female RN 1991 - Year known, month unknown, day 10",
+      "testDescription": "Upper boundary of the day placeholder range (10) when the month is 00 and the year is known.",
+      "input": "91001028862",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1991,
+        "sex": "F"
+      },
+      "because": "Valid RN: year 1991, month 00 with day placeholder 10, seq 288 (even = female), correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid male RN 1942 - IT000 example",
+      "testDescription": "Worked example from the IT000 document (RN of a man born 22 January 1942).",
+      "input": "42012205181",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": "1942-01-22",
+        "birthYear": 1942,
+        "sex": "M"
+      },
+      "because": "IT000 example: 42.01.22 051-81, man born 22/01/1942, seq 051 (odd = male), correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid male RN 1940 - IT000 incomplete birth date, year only",
+      "testDescription": "Worked example from the IT000 document for an incomplete birth date: only the year is known (month and day are 00).",
+      "input": "40000095381",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1940,
+        "sex": "M"
+      },
+      "because": "IT000 example: 40 00 00 953-81, year 1940 known, month/day unknown, seq 953 (odd = male), correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid male RN 1940 - IT000 day 01 after series exhausted",
+      "testDescription": "Worked example from the IT000 document: when the 00 series is exhausted the day becomes 01 and the sequence restarts at 001.",
+      "input": "40000100133",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1940,
+        "sex": "M"
+      },
+      "because": "IT000 example: 40 00 01 001-33, year 1940 known, month unknown, day placeholder 01, seq 001 (odd = male), correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid male RN 1940 - IT000 day 02 after day 01 exhausted",
+      "testDescription": "IT000 says day 02 is used when the series with day 01 is exhausted, 'enzovoort' (and so on).",
+      "input": "40000200103",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1940,
+        "sex": "M"
+      },
+      "because": "IT000: day placeholder 02 follows 01 when that series is exhausted; year 1940 known, month unknown, seq 001, correct checksum (pre-2000)."
+    },
+    {
+      "testName": "Valid male RN 1991 - Year known, month unknown, day 31",
+      "testDescription": "IT000 documents no upper bound for the day placeholder, so a high placeholder such as 31 must still be accepted.",
+      "input": "91003128913",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1991,
+        "sex": "M"
+      },
+      "because": "Valid RN: year 1991, month 00 with day placeholder 31, seq 289 (odd = male), correct checksum (pre-2000)."
+    },
 
 
     {
@@ -174,17 +265,17 @@
       "because": "Invalid month: 13 is outside 01–12 and not a BIS offset."
     },
     {
-      "testName": "Invalid day 00",
-      "testDescription": "Rejects zero day values.",
+      "testName": "Valid RN 1985 - known month, unknown day (yyMM00)",
+      "testDescription": "KSZ: when the day is unknown and the month is known the number has the form yyMM00ccc; only the year is exposed.",
       "input": "85060000180",
       "expected": {
-        "isValid": false,
-        "isBis": null,
+        "isValid": true,
+        "isBis": false,
         "birthDate": null,
-        "birthYear": null,
-        "sex": null
+        "birthYear": 1985,
+        "sex": "M"
       },
-      "because": "Invalid day: 00 is not a valid calendar day for RN."
+      "because": "Valid RN: year 1985, month 06 known, day 00 unknown (KSZ 'Registries: concepten en regels' v3.14, par. 4.1: yyMM00cccss), seq 001 (odd = male), pre-2000 checksum."
     },
     {
       "testName": "Invalid date non-leap year",
@@ -239,6 +330,46 @@
       "because": "Invalid sequence: 999 is not assigned for RN."
     },
     {
+      "testName": "Valid RN with all supported separators mixed",
+      "testDescription": "Only space, dash, dot, slash and underscore are stripped as formatting characters before validation.",
+      "input": "85 06-13.001/78",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": "1985-06-13",
+        "birthYear": 1985,
+        "sex": "M"
+      },
+      "because": "Valid RN 85061300178 once the supported formatting characters (space - . / _) are removed."
+    },
+    {
+      "testName": "Invalid RN with punctuation separators (!, #, $)",
+      "testDescription": "Characters other than space, dash, dot, slash and underscore must not be silently stripped.",
+      "input": "85!06#13$00178",
+      "expected": {
+        "isValid": false
+      },
+      "because": "Invalid input: '!', '#' and '$' are not supported formatting characters, so the input is not a number."
+    },
+    {
+      "testName": "Invalid RN with comma separators",
+      "testDescription": "Comma is not a supported formatting character and must not be silently stripped.",
+      "input": "85,06,13,001,78",
+      "expected": {
+        "isValid": false
+      },
+      "because": "Invalid input: ',' is not a supported formatting character, so the input is not a number."
+    },
+    {
+      "testName": "Invalid RN with parentheses and asterisk",
+      "testDescription": "Parentheses and asterisk are not supported formatting characters.",
+      "input": "85(06)13*00178",
+      "expected": {
+        "isValid": false
+      },
+      "because": "Invalid input: '(', ')' and '*' are not supported formatting characters, so the input is not a number."
+    },
+    {
       "testName": "Invalid checksum",
       "testDescription": "Correct date and sequence but wrong modulo-97 checksum.",
       "input": "85061300179",
@@ -250,6 +381,45 @@
         "sex": null
       },
       "because": "Invalid checksum: digits base are fine but control digits are wrong."
+    },
+    {
+      "testName": "Valid RN 1991 - month 00, day 99 (upper end of overflow range)",
+      "testDescription": "KSZ states that for numbers of the form yy0000ccc the day part becomes part of the counter and can run from 00 to 99.",
+      "input": "91009928910",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1991,
+        "sex": "M"
+      },
+      "because": "Valid RN: month 00 with day field 99, only the year can be asserted (KSZ 'Registries: concepten en regels' v3.14, par. 4.1: day 00-99 on overflow), seq 289 (odd = male), pre-2000 checksum."
+    },
+    {
+      "testName": "Valid RN 1900 - year only, year 00 (00 00 00)",
+      "testDescription": "Year-only number for year 00: the century follows from the checksum, so the year is asserted.",
+      "input": "00000029197",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": 1900,
+        "sex": "M"
+      },
+      "because": "Valid RN: YY 00 00 00 is the year-only encoding for 1900 (pre-2000 checksum), seq 291 (odd = male)."
+    },
+    {
+      "testName": "Valid RN - year 00, month 00, day 05 asserts no year",
+      "testDescription": "For YY=00, MM=00 and day >= 02 the sources do not allow telling 'year 1900/2000 known' from 'nothing known', so no birth year is exposed.",
+      "input": "00000529243",
+      "expected": {
+        "isValid": true,
+        "isBis": false,
+        "birthDate": null,
+        "birthYear": null,
+        "sex": "F"
+      },
+      "because": "Valid RN: 00 00 05 belongs to the 00 00 0x family (IT000 unknown-date series / IT101 overflow); no birth year can be asserted. seq 292 (even = female)."
     }
   ]
 }

@@ -118,7 +118,7 @@ Before pushing your first tag:
 
 - **Actions Tab**: Check workflow status
 - **Releases**: View published versions
-- **NuGet Package**: https://www.nuget.org/packages/JohnVerbiest.Belgium.Insz/
+- **NuGet Package**: https://www.nuget.org/packages/johnverbiest.belgian.insz/
 
 ## 📚 Documentation
 
