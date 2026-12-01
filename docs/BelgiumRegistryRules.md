@@ -118,7 +118,7 @@ The consolidated KB text on the KSZ site `[S4]` does **not yet include** this am
 
 ## 5) Implementation checklist (for validators/parsers)
 
-1. **Normalize** *(implementation choice, not a source rule — the sources only say the INSZ is exchanged as 11 digits without separators)*: strip **only** space, `-`, `.`, `/` and `_`; any other non-digit character makes the input invalid. Require **exactly 11 digits**.
+1. **Normalize** *(implementation choice, not a source rule — the sources only say the INSZ is exchanged as 11 digits without separators)*: remove space, `-`, `.`, `/` and `_` anywhere, then trim surrounding tab, line feed, vertical tab, form feed and carriage return. The rest must consist **only of the ASCII digits `0–9`**: a sign, a letter, a non-ASCII digit or any other character makes the input *not a number*, as do `null`/`undefined` and a negative number. Then require **exactly 11 digits** (an empty input and any other length are *wrong length*). A wrong length or a non-digit stops the validation; otherwise all errors are collected in the order checksum, date, sequence number, and the date is only evaluated when the check digits are valid (the century comes from the checksum).
 2. **Split**: `YYMMDD` (first 6), `XXX` (next 3), `CC` (last 2).
 3. **Detect BIS vs RN** by the month field `MM`:
    - **20–32** ⇒ BIS, sex unknown at issuance (`realMonth = MM − 20`; `20` = month unknown, Art. 5);
@@ -153,7 +153,7 @@ The consolidated KB text on the KSZ site `[S4]` does **not yet include** this am
 
 ## 7) Implementation status
 
-As of this revision the **.NET and TypeScript implementations conform to sections 2–6**: both pass the shared test vectors in `test-vectors/` (which cite the rule they exercise), and both agree with an independent reference implementation written from this document on a generated set of ~970 000 numbers (year, every month field 00–75, every day 00–99, sequence numbers 000/001/002/287/288/997/998/999, both checksum variants).
+As of this revision the **.NET and TypeScript implementations conform to sections 2–6**: both pass the shared test vectors in `test-vectors/` (which cite the rule they exercise), and both agree — validity, the exact list of errors, birth year, birth date, BIS flag and sex — with an independent reference implementation written from this document on ~1.2 million generated inputs: ~970 000 11-digit numbers (year, every month field 00–75, every day 00–99, sequence numbers 000/001/002/287/288/997/998/999, both checksum variants) and ~250 000 hostile strings (wrong lengths, signs, separators, line breaks, non-ASCII and full-width digits).
 
 Choices the sources do not settle (documented where used; all permissive, so a government-issued number is never rejected for them):
 - the day part for month `00` (RN) and month field `20`/`40` (BIS) is accepted up to `99`;

@@ -27,6 +27,7 @@ This folder contains a set of shared json test vectors for Belgian INSZ/RN/BIS i
 - input: always the INSZ string to test
 - expected: object with one or more key/value pairs you want to verify
   - e.g. "isValid", "sex", "isBis", "birthDate", "century", …
+  - "errors": the exact list of validation error names (order-insensitive), e.g. `["ChecksumIsInvalid"]`; `[]` for a valid number
 - each key is optional per test — only list the properties you want checked
 - values can be:
   - boolean — true/false

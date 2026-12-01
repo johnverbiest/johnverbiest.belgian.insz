@@ -1,125 +1,72 @@
-﻿using FluentAssertions;
+using System;
+using AwesomeAssertions;
 using johnverbiest.belgian.insz.tests.TestArchitecture;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace johnverbiest.belgian.insz.tests.Tests
 {
-    public class InszNumberTests: AbstractTestClass
+    public class InszNumberTests
     {
-        public InszNumberTests(ITestOutputHelper output) : base(output) { }
-
-        [Theory(DisplayName = "Birth Date Extraction Tests")]
-        [JsonFileData("test-vectors/pre2000-rn-tests.json")]
-        [JsonFileData("test-vectors/post2000-rn-tests.json")]
-        [JsonFileData("test-vectors/pre2000-bis-tests.json")]
-        [JsonFileData("test-vectors/post2000-bis-tests.json")]
-        public void BirthDateTest(TestCase testCase)
+        [Theory, UnitTest]
+        public void Constructor_WhenValueFits_CreatesAnUnvalidatedNumber(InszNumber template)
         {
-            DocumentTest(testCase);
-            var result = new InszValidator().Validate(testCase.Input);
-            DocumentResult(result);
+            var number = new InszNumber(template.Value);
 
-            result.IsValid.Should().Be(testCase.Expected.IsValid ?? false, because: testCase.Because);
-            if (testCase.Expected.BirthDateTime.HasValue)
-            {
-                result.InszNumber!.BirthDate.Should().HaveValue(because: testCase.Because);
-                result.InszNumber!.BirthDate.Value.Date.Should().Be(testCase.Expected.BirthDateTime.Value.Date, because: testCase.Because);
-            }
-            else
-            {
-                if (result.InszNumber == null)
-                {
-                    // If the INZ number is null, we cannot check the BirthDate property.
-                    return;
-                }
-                result!.InszNumber!.BirthDate.Should().BeNull(because: testCase.Because);
-            }
+            number.Value.Should().Be(template.Value);
+            number.HasBeenValidated.Should().BeFalse();
+            number.IsValid.Should().BeNull();
+            number.IsBis.Should().BeNull();
+            number.BirthDate.Should().BeNull();
+            number.BirthYear.Should().BeNull();
+            number.Sex.Should().BeNull();
+            number.ToFormattedString().Should().BeNull();
         }
-        
-        [Theory(DisplayName = "Birth Year Extraction Tests")]
-        [JsonFileData("test-vectors/pre2000-rn-tests.json")]
-        [JsonFileData("test-vectors/post2000-rn-tests.json")]
-        [JsonFileData("test-vectors/pre2000-bis-tests.json")]
-        [JsonFileData("test-vectors/post2000-bis-tests.json")]
-        public void BirthYearTest(TestCase testCase)
-        {
-            DocumentTest(testCase);
-            var result = new InszValidator().Validate(testCase.Input);
-            DocumentResult(result);
 
-            result.IsValid.Should().Be(testCase.Expected.IsValid ?? false, because: testCase.Because);
-            if (testCase.Expected.BirthYear.HasValue)
-            {
-                result.InszNumber!.BirthYear.Should().HaveValue(because: testCase.Because);
-                result.InszNumber!.BirthYear.Value.Should().Be(testCase.Expected.BirthYear.Value, because: testCase.Because);
-            }
-            else
-            {
-                if (result.InszNumber == null)
-                {
-                    // If the INZ number is null, we cannot check the BirthDate property.
-                    return;
-                }
-                result!.InszNumber!.BirthYear.Should().BeNull(because: testCase.Because);
-            }
+        [Fact]
+        public void ToString_WhenValueHasFewerThanElevenDigits_PadsWithLeadingZeros()
+        {
+            new InszNumber(10100105L).ToString().Should().Be("00010100105");
         }
-        
-        [Theory(DisplayName = "Bis Number Extraction Tests")]
-        [JsonFileData("test-vectors/pre2000-rn-tests.json")]
-        [JsonFileData("test-vectors/post2000-rn-tests.json")]
-        [JsonFileData("test-vectors/pre2000-bis-tests.json")]
-        [JsonFileData("test-vectors/post2000-bis-tests.json")]
-        public void BisNumberTest(TestCase testCase)
-        {
-            DocumentTest(testCase);
-            var result = new InszValidator().Validate(testCase.Input);
-            DocumentResult(result);
 
-            result.IsValid.Should().Be(testCase.Expected.IsValid ?? false, because: testCase.Because);
-            if (testCase.Expected.IsBis.HasValue)
-            {
-                result.InszNumber!.IsBis.Should().HaveValue(because: testCase.Because);
-                result.InszNumber!.IsBis.Value.Should().Be(testCase.Expected.IsBis.Value, because: testCase.Because);
-            }
-            else
-            {
-                if (result.InszNumber == null)
-                {
-                    // If the INZ number is null, we cannot check the BirthDate property.
-                    return;
-                }
-                result!.InszNumber!.IsBis.Should().BeNull(because: testCase.Because);
-            }
+        [Theory]
+        [UnitTest(-1L)]
+        [UnitTest(100000000000L)]
+        [UnitTest(long.MinValue)]
+        [UnitTest(long.MaxValue)]
+        public void Constructor_WhenValueIsNegativeOrHasMoreThanElevenDigits_Throws(long value)
+        {
+            Action act = () => new InszNumber(value);
+
+            act.Should().Throw<ArgumentOutOfRangeException>();
         }
-        
-        
-        [Theory(DisplayName = "Sex Extraction Tests")]
-        [JsonFileData("test-vectors/pre2000-rn-tests.json")]
-        [JsonFileData("test-vectors/post2000-rn-tests.json")]
-        [JsonFileData("test-vectors/pre2000-bis-tests.json")]
-        [JsonFileData("test-vectors/post2000-bis-tests.json")]
-        public void SexTest(TestCase testCase)
-        {
-            DocumentTest(testCase);
-            var result = new InszValidator().Validate(testCase.Input);
-            DocumentResult(result);
 
-            result.IsValid.Should().Be(testCase.Expected.IsValid ?? false, because: testCase.Because);
-            if (testCase.Expected.SexEnum.HasValue)
-            {
-                result.InszNumber!.Sex.Should().HaveValue(because: testCase.Because);
-                result.InszNumber!.Sex.Value.Should().Be(testCase.Expected.SexEnum.Value, because: testCase.Because);
-            }
-            else
-            {
-                if (result.InszNumber == null)
-                {
-                    // If the INZ number is null, we cannot check the BirthDate property.
-                    return;
-                }
-                result!.InszNumber!.Sex.Should().BeNull(because: testCase.Because);
-            }
+        [Theory, UnitTest]
+        public void Equals_WhenValuesAreEqual_IsTrueForEveryComparison(InszNumber number)
+        {
+            var same = new InszNumber(number.Value);
+
+            (number == same).Should().BeTrue();
+            number.Equals(same).Should().BeTrue();
+            number.Equals((object)same).Should().BeTrue();
+            number.GetHashCode().Should().Be(same.GetHashCode());
+        }
+
+        [Theory, UnitTest]
+        public void Equals_WhenOnlyOneNumberHasBeenValidated_IsFalse(InszValidator sut)
+        {
+            var validated = sut.Validate("85073003328").InszNumber!;
+
+            (validated != new InszNumber(85073003328L)).Should().BeTrue();
+        }
+
+        [Theory, UnitTest]
+        public void Equals_WhenValuesDiffer_IsFalse(InszNumber number)
+        {
+            var other = new InszNumber(number.Value == 0 ? 1 : number.Value - 1);
+
+            (number != other).Should().BeTrue();
+            number.Equals(null).Should().BeFalse();
+            (number == null).Should().BeFalse();
         }
     }
 }

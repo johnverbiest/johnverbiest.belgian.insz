@@ -1,108 +1,57 @@
 # AGENTS.md
 
-> 📦 **Project goal:** Provide the same Belgian INSZ / Rijksregisternummer / BIS validation logic as two SDKs:
-> - a **.NET NuGet package** (`Be.Identifiers.NationalNumber`)
-> - an **npm package** (`@be-identifiers/national-number`)
+> **Project goal:** the same Belgian INSZ / Rijksregisternummer / BIS validation as two packages:
+> - a **.NET NuGet package** (`johnverbiest.belgian.insz`, `src/dotnet`)
+> - an **npm package** (`johnverbiest.belgian.insz`, `src/typescript`)
 >
-> Both implementations must conform to the normative rules in **`docs/BelgiumRegistryRules.md`** and be verified against the **shared conformance vectors**.
+> Both must follow the rules in **`docs/BelgiumRegistryRules.md`** (every rule there cites its official source) and pass the
+> **shared test vectors** in `test-vectors/`.
 
----
-
-## 🧠 Agent Overview
-
-| Agent | Role | Language | Output | Trigger |
-|:------|:------|:----------|:--------|:---------|
-| `lib-builder` | Builds multi-target library | C# (.NET 8, 6, .NET Standard 2.0) | `bin/Debug/johnverbiest.belgian.insz.dll` (multi-target) | On commit |
-| `test-shared` | Shared test suite (Fact definitions) | C# (.NET Standard 2.0) | `src/dotnet/johnverbiest.belgian.insz.tests/` | Updated when test logic changes |
-| `test-modern-runner` | Runs tests on modern .NET versions | C# (net6.0, net8.0, net481) | xunit test results | `dotnet test johnverbiest.belgian.insz.tests.modern` |
-| `test-framework481-runner` | Runs tests on .NET Framework 4.8.1 | C# (.NET Framework 4.8.1) | xunit test results | Via legacy runner |
-| `publisher` | Publishes NuGet package when all tests pass | — | `Be.Identifiers.NationalNumber.*.nupkg` | On `v*` git tag |
-
----
-
-## 📁 Repository Layout
+## Repository layout
 
 ```
-NationalNumber.Be.DotNet/
-├── AGENTS.md                             # This file
-├── README.md
-├── src/
-│   └── dotnet/
-│       ├── johnverbiest.belgian.insz.sln
-│       ├── johnverbiest.belgian.insz/
-│       │   ├── johnverbiest.belgian.insz.csproj    # Multi-target lib (net8.0, net6.0, netstandard2.0)
-│       │   └── <All the code files>
-│       ├── johnverbiest.belgian.insz.tests/         # Shared test library (netstandard2.0)
-│       │   ├── johnverbiest.belgian.insz.tests.csproj
-│       │   └── SharedTests/
-│       │       └── <Test suites>
-│       ├── johnverbiest.belgian.insz.tests.modern/  # Test runner (net6.0, net8.0, net481)
-│       │   ├── johnverbiest.belgian.insz.tests.modern.csproj
-│       │   └── Links to SharedTests via <Compile Include>
-│       ├── johnverbiest.belgian.insz.tests.framework481/  # Legacy .NET Framework 4.8.1 runner
-│       │   ├── johnverbiest.belgian.insz.tests.framework481.csproj
-│       │   └── Links to SharedTests via <Compile Include>
-│       ├── packages/                     # NuGet packages for legacy runner
-│       └── README.md
-└── .github/
-    └── workflows/
-        └── (CI/CD workflows if present)
+docs/BelgiumRegistryRules.md        Normative rules, with a source and verification status for every rule
+docs/IT000_Rijksregisternummer.pdf  Local copy of the IBZ instruction (source S1 in the rules document)
+test-vectors/*.json                 Shared test vectors: the contract between the two packages (see test-vectors/README.md)
+src/dotnet/johnverbiest.belgian.insz/        Library, netstandard2.0, C# 12, nullable enabled, XML docs required (0 warnings)
+src/dotnet/johnverbiest.belgian.insz.tests/  xUnit tests, net8.0 (see "Writing .NET tests")
+src/typescript/                     npm package: TypeScript source in src/, jest tests in tests/
+.github/workflows/build.yml         Build, test, pack, publish (GitVersion-driven versions)
 ```
 
----
+## Commands
 
-## 🧩 Agent Specifications
+```bash
+dotnet test src/dotnet/johnverbiest.belgian.insz.tests      # .NET: unit tests + all shared vectors
+cd src/typescript && npm ci && npm test                      # TypeScript: jest + the same shared vectors
+cd src/typescript && TZ=Pacific/Apia npm test                # dates must not depend on the local time zone
+```
 
-### **lib-builder**
-- Builds the main library (`johnverbiest.belgian.insz`).
-- **Target Frameworks:**
-  - `.NET 8.0`
-  - `.NET 6.0`
-  - `.NET Standard 2.0` (for broad compatibility)
-- **Configuration:**
-  - Implicit usings enabled
-  - Nullable reference types enabled
-  - Latest C# language version
-- **Artifact:** Multi-target DLL with platform-specific optimizations.
+## How to change validation behaviour
 
-### **test-shared**
-- **Location:** `src/dotnet/johnverbiest.belgian.insz.tests/`
-- **Language:** C# (.NET Standard 2.0)
-- **Role:** Contains all test logic (`[Fact]` methods, test utilities).
-- **Configuration:**
-  - LangVersion: 9.0
-  - xunit 2.4.2
-- **How it works:** Other test runners link these tests via `<Compile Include>` without code duplication.
+1. Settle the rule in `docs/BelgiumRegistryRules.md` first, from an **official** source (IBZ/Rijksregister, KSZ/BCSS, Royal Decrees on
+   ejustice). Where the sources are silent or disagree, say so in the document instead of guessing, and prefer the permissive choice
+   (never reject a number that the authorities may have issued).
+2. Add or change a vector in `test-vectors/*.json` that cites the rule, and watch it fail in **both** packages.
+3. Change **both** implementations; they must give identical results (validity, the exact error list, birth date/year, BIS flag, sex).
+4. Update the rules document's "Implementation status", the READMEs and the changelog.
 
-### **test-modern-runner**
-- **Location:** `src/dotnet/johnverbiest.belgian.insz.tests.modern/`
-- **Target Frameworks:** `net6.0`, `net8.0`, `net481`
-- **Framework:** xunit 2.5.3 with Microsoft.NET.Test.Sdk 17.10.0
-- **Test Execution:**
-  ```bash
-  dotnet test src/dotnet/johnverbiest.belgian.insz.tests.modern
-  ```
-- **Linking:** Tests linked from `johnverbiest.belgian.insz.tests/SharedTests/**/*.cs` via project file `<Compile Include>`.
+The validation flow is part of the contract: normalise the input (strip space `-` `.` `/` `_`, trim surrounding ASCII whitespace); anything
+but digits 0-9 is `InputIsNotANumber`; anything but 11 digits is `InputIsWrongLength`; for 11 digits collect all errors in the order checksum,
+date, sequence number (the date is only checked when the checksum is valid). Validation never throws for bad input.
 
-### **test-framework481-runner**
-- **Location:** `src/dotnet/johnverbiest.belgian.insz.tests.framework481/`
-- **Target Framework:** `.NET Framework 4.8.1` (legacy)
-- **Package References:** xunit 2.1.0 (via `packages.config`)
-- **Dependencies:** Resolved from `packages/` folder.
-- **Test Execution:**
-  ```bash
-  cd src/dotnet
-  msbuild johnverbiest.belgian.insz.tests.framework481/johnverbiest.belgian.insz.tests.framework481.csproj /t:Build /t:Test
-  ```
-- **Note:** Provides backward compatibility for legacy .NET Framework users.
+## Writing .NET tests (follow the `writing-csharp-unit-tests` skill)
 
-### **publisher**
-- **Trigger:** Git tag matching `v*` (e.g., `v1.0.0`).
-- **Steps:**
-  1. Run `dotnet test src/dotnet` (all runners execute).
-  2. If all tests pass:
-     - Build: `dotnet pack src/dotnet/johnverbiest.belgian.insz/johnverbiest.belgian.insz.csproj`
-     - Publish: `dotnet nuget push **/*.nupkg --api-key $NUGET_KEY --source https://api.nuget.org/v3/index.json`
-  3. Create GitHub Release with package metadata and links.
+- xUnit + AutoFixture + FakeItEasy + **AwesomeAssertions** (not FluentAssertions: v8+ is commercial).
+- `[Theory, UnitTest]` gives every parameter from AutoFixture; pin edge cases with stacked `[UnitTest("value")]`; the SUT is the last parameter.
+- Shared vectors are loaded with `[MemberDataUnitTest(nameof(Source))]`, where `Source` is a static member of the test class that returns
+  `TestVectors.*`. **Do not use `MemberAutoDataAttribute`**: with AutoFixture.Xunit2 4.18.1 it silently runs only the first row.
+  `MemberDataUnitTestAttribute` in `TestArchitecture/` is a replacement that runs every row.
+- Name tests `Method_Condition_ExpectedBehavior`. Assert on results, not on calls.
+- A test that never fails proves nothing: after adding a data-driven test, break one expectation on purpose and check that it fails.
 
----
+## Versioning and commits
+
+- Versions come from GitVersion (`GitVersion.yml`); put `+semver:major|minor|fix` in the merge commit message to bump.
+- Every git commit must be signed.
+- Never put a real person's INSZ/Rijksregister number in code, tests, docs, commit messages or search queries: use synthetic numbers.

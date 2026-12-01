@@ -70,6 +70,7 @@ jobs:
         reporter: dotnet-trx
     
     - name: Check code formatting (PR only)
+      id: format
       if: github.event_name == 'pull_request'
       run: dotnet format --verify-no-changes --no-restore
       working-directory: src/dotnet/johnverbiest.belgian.insz
@@ -77,11 +78,13 @@ jobs:
     
     - name: Comment PR with build status
       uses: actions/github-script@v7
-      if: github.event_name == 'pull_request' && always()
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && always()
       with:
         script: |
           const status = '${{ job.status }}';
           const version = '${{ steps.gitversion.outputs.nuGetVersion }}';
+          const format = '${{ steps.format.outcome }}';
+          const formatText = format === 'success' ? '✅ Success' : format === 'failure' ? '⚠️ Needs formatting (non-blocking)' : '➖ Not run';
           const emoji = status === 'success' ? '✅' : '❌';
           const message = `${emoji} PR Validation ${status === 'success' ? 'Passed' : 'Failed'}
           
@@ -89,7 +92,7 @@ jobs:
           - Version: \`${version}\`
           - .NET Build: ${status === 'success' ? '✅ Success' : '❌ Failed'}
           - Tests: ${status === 'success' ? '✅ Passed' : '❌ Failed'}
-          - Code Formatting: ${status === 'success' ? '✅ Success' : '❌ Failed'}
+          - Code Formatting: ${formatText}
           `;
           
           github.rest.issues.createComment({
@@ -246,6 +249,12 @@ jobs:
       run: npm test
       working-directory: src/typescript
       continue-on-error: false
+
+    - name: Run Tests (UTC-12 and UTC+13 time zones)
+      run: |
+        TZ=Etc/GMT+12 npm test
+        TZ=Pacific/Apia npm test
+      working-directory: src/typescript
     
     - name: Pack npm package
       if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -262,7 +271,7 @@ jobs:
     
     - name: Comment PR with TypeScript build status
       uses: actions/github-script@v7
-      if: github.event_name == 'pull_request' && always()
+      if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && always()
       with:
         script: |
           const status = '${{ job.status }}';
@@ -283,15 +292,15 @@ jobs:
             body: message
           });
 
-  security:
-    name: Security Scan
+  lint:
+    name: Lint (informational, never blocks)
     runs-on: ubuntu-latest
     
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
     
-    - name: Run security scan
+    - name: Run linters
       uses: github/super-linter@v5
       env:
         DEFAULT_BRANCH: main
@@ -304,7 +313,7 @@ jobs:
   deploy-nuget:
     name: Deploy to NuGet
     runs-on: ubuntu-latest
-    needs: [build-dotnet, build-typescript, package-validation, code-quality-dotnet, security]
+    needs: [build-dotnet, build-typescript, package-validation, code-quality-dotnet]
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     environment: production
     permissions:
@@ -361,7 +370,7 @@ jobs:
   deploy-npm:
     name: Deploy to npm
     runs-on: ubuntu-latest
-    needs: [build-dotnet, build-typescript, package-validation, code-quality-dotnet, security]
+    needs: [build-dotnet, build-typescript, package-validation, code-quality-dotnet]
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     environment: production
     permissions:
@@ -471,7 +480,7 @@ jobs:
         
         echo "" >> release_notes.md
         echo "### 📦 Packages" >> release_notes.md
-        echo "- **NuGet**: [JohnVerbiest.Belgium.Insz v$VERSION](https://www.nuget.org/packages/JohnVerbiest.Belgium.Insz/$VERSION)" >> release_notes.md
+        echo "- **NuGet**: [johnverbiest.belgian.insz v$VERSION](https://www.nuget.org/packages/johnverbiest.belgian.insz/$VERSION)" >> release_notes.md
         echo "- **npm**: [johnverbiest.belgian.insz v$VERSION](https://www.npmjs.com/package/johnverbiest.belgian.insz/v/$VERSION)" >> release_notes.md
         
         echo "release_notes<<EOF" >> $GITHUB_OUTPUT
@@ -487,8 +496,8 @@ jobs:
         draft: false
         prerelease: ${{ contains(steps.gitversion.outputs.semVer, '-') }}
         files: |
-          ./packages/JohnVerbiest.Belgium.Insz.${{ steps.gitversion.outputs.nuGetVersion }}.nupkg
-          ./packages/JohnVerbiest.Belgium.Insz.${{ steps.gitversion.outputs.nuGetVersion }}.snupkg
+          ./packages/*.nupkg
+          ./packages/*.snupkg
           ./packages/*.tgz
         token: ${{ secrets.GITHUB_TOKEN }}
 

@@ -75,7 +75,7 @@ const result2 = validator.Validate(85073003328);
 console.log(result2.isValid); // true
 
 // Static method validation
-const result3 = InszValidator.Validate('00000000097');
+const result3 = InszValidator.Validate('99010199789');
 console.log(result3.isValid); // true
 ```
 
@@ -90,7 +90,7 @@ if (result.isValid && result.inszNumber) {
   const insz = result.inszNumber;
   
   // Access birth information
-  console.log('Birth Date:', insz.birthDate); // Date object
+  console.log('Birth Date:', insz.birthDate?.toISOString().slice(0, 10)); // midnight UTC: use toISOString() or getUTC*()
   console.log('Birth Year:', insz.birthYear); // 1985
   
   // Check sex
@@ -114,7 +114,7 @@ if (result.isValid && result.inszNumber) {
 import { InszValidator } from 'johnverbiest.belgian.insz';
 
 // BIS numbers have month increased by 20 or 40
-const result = InszValidator.Validate('85273003307'); // Month 27 = 07 + 20
+const result = InszValidator.Validate('85273003371'); // Month 27 = 07 + 20
 
 if (result.isValid && result.inszNumber) {
   console.log('Is BIS:', result.inszNumber.isBis); // true
@@ -190,16 +190,18 @@ Validates an INSZ number and returns detailed validation results.
 
 **Returns:** `InszValidationResult` object containing:
 - `isValid: boolean` - Whether the number is valid
-- `inszNumber?: InszNumber` - Parsed INSZ object (if valid or partially valid)
-- `validationErrors: ValidationError[]` - Array of validation errors
+- `inszNumber?: InszNumber` - The parsed number. Present for every input of exactly 11 digits (with `isValid: false` when a check fails); absent when the input is not a number or has the wrong length
+- `validationErrors: ValidationError[]` - All errors found, in the order checksum, date, sequence number; empty when valid
+
+`Validate` never throws: `null`, `undefined`, objects, negative or non-integer numbers are reported as `InputIsNotANumber`.
 
 ##### Static `Validate(insz: string | number | InszNumber): InszValidationResult`
 
-Static version of the validate method.
+Static version of the validate method. It does not depend on `this`, so it can be used as a callback: `numbers.map(InszValidator.Validate)`.
 
 ### InszNumber
 
-Represents a Belgian INSZ number with extracted information.
+Represents a Belgian INSZ number with extracted information. Instances are immutable (frozen). `new InszNumber(value)` creates an unvalidated number and throws a `RangeError` for anything but an integer of at most 11 digits.
 
 #### Properties
 
@@ -207,14 +209,14 @@ Represents a Belgian INSZ number with extracted information.
 - `hasBeenValidated: boolean` - Whether this number has been validated
 - `isValid: boolean | null` - Validation result
 - `isBis: boolean | null` - Whether this is a BIS number
-- `birthDate: Date | null` - Extracted birth date
+- `birthDate: Date | null` - Extracted birth date, as midnight UTC of that day (use `getUTC*()` or `toISOString()`)
 - `birthYear: number | null` - Extracted birth year
 - `sex: Sex | null` - Extracted sex
 
 #### Methods
 
 - `toString(): string` - Returns the 11-digit string representation
-- `toFormattedString(): string | null` - Returns formatted string (XX.XX.XX-XXX.XX)
+- `toFormattedString(): string | null` - Returns the formatted string (XX.XX.XX-XXX.XX), or `null` when the number is not valid
 
 ### Sex Enum
 
@@ -238,6 +240,24 @@ enum ValidationError {
 }
 ```
 
+## ⚠️ Breaking changes in 2.0.0 (migrating from 1.x)
+
+- **`Validate` never throws and no longer depends on `this`.** `null`, `undefined`, objects, negative or non-integer numbers
+  are `InputIsNotANumber`. You can pass `InszValidator.Validate` as a callback (`list.map(InszValidator.Validate)`) or destructure it.
+- **`birthDate` is midnight UTC** of the birth date (it used to be local midnight, which showed the previous day in `toISOString()`
+  in Belgium). Use `getUTCFullYear()` / `getUTCMonth()` / `getUTCDate()` or `toISOString().slice(0, 10)`.
+- **One error model, same as the .NET package.** A non-digit or a wrong length stops validation. For exactly 11 digits *all* errors are
+  reported, in the order checksum → date → sequence number (the date is only checked when the checksum is valid). `inszNumber` is
+  present for every 11-digit input, with `isValid: false` when a check fails; it used to be missing after a checksum error and
+  to claim `isValid: true` after a date error.
+- **Surrounding tabs and line breaks are trimmed** (like in .NET); other non-digit characters are `InputIsNotANumber`.
+- **`InszNumber` is immutable** (frozen, `readonly` fields). `new InszNumber(value)` throws a `RangeError` for anything but an integer of
+  at most 11 digits, and `toFormattedString()` is `null` unless the number is valid.
+- `IInszValidator` and `InszValidationResult` are exported as types (`export type`).
+- **Rule corrections** (see [docs/BelgiumRegistryRules.md](https://github.com/johnverbiest/johnverbiest.belgian.insz/blob/master/docs/BelgiumRegistryRules.md)): month `00` accepts any day part `00`–`99`; a known month with day `00`
+  is accepted; BIS sequence numbers `000` and `999` are valid; BIS month field `61`–`72` (creation date, no birth date or year) is
+  accepted; month field `20`/`40` accepts incremented day parts.
+
 ## 🎯 INSZ Number Format
 
 An INSZ number consists of 11 digits with the following structure:
@@ -253,7 +273,7 @@ YY MM DD SSS CC
 
 ### Month Encoding
 
-- **00-12**: Regular RRN (month `00` = unknown month, see the IT000 incomplete-date rules in `docs/BelgiumRegistryRules.md`). The sex is always derived from the sequence number (odd = male, even = female)
+- **00-12**: Regular RRN (month `00` = unknown month, see the IT000 incomplete-date rules in [docs/BelgiumRegistryRules.md](https://github.com/johnverbiest/johnverbiest.belgian.insz/blob/master/docs/BelgiumRegistryRules.md)). The sex is always derived from the sequence number (odd = male, even = female)
 - **20-32**: BIS number with sex unknown at issuance (real month + 20; `20` = month unknown)
 - **40-52**: BIS number with sex known at issuance (real month + 40; `40` = month unknown). The sex is derived from the sequence number (odd = male, even = female)
 - **61-72**: BIS number created when no basic identification data is known (real month + 60). The date part is the *creation date* of the number, not a birth date: no birth date and no birth year are exposed, and the sex cannot be derived (reported as `Unknown`)
@@ -283,7 +303,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## 📄 License
 
-This project is licensed under the Apache License 2.0 - see the [LICENSE](../../LICENSE) file for details.
+This project is licensed under the Apache License 2.0 - see the [LICENSE](https://github.com/johnverbiest/johnverbiest.belgian.insz/blob/master/LICENSE) file for details.
 
 ## 👨‍💻 Author
 

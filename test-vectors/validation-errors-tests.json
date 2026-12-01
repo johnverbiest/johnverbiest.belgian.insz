@@ -1,0 +1,262 @@
+{
+  "name": "input handling and validation error vectors",
+  "description": "Input normalisation (digits only, separators, whitespace, signs, short and non-ASCII input) and the exact list of validation errors, in the fixed order checksum, date, sequence. A wrong length or a non-digit stops validation; the date is only evaluated when the check digits are valid.",
+  "testCases": [
+    {
+      "testName": "Wrong length - 1 digit",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "5",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "1 digit: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Wrong length - 4 digits",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "1234",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "4 digits: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Wrong length - 8 digits",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "12345678",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "8 digits: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Wrong length - 9 digits",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "123456789",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "9 digits: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Wrong length - 10 digits",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "1234567890",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "10 digits: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Wrong length - 12 digits",
+      "testDescription": "Any all-digit input that is not 11 digits long reports only InputIsWrongLength and must never throw.",
+      "input": "850730033289",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "12 digits: an INSZ has exactly 11 digits; no further checks are possible."
+    },
+    {
+      "testName": "Empty input",
+      "testDescription": "An empty string has no digits, so its length is wrong.",
+      "input": "",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "Empty input: 0 digits."
+    },
+    {
+      "testName": "Only separators",
+      "testDescription": "Separators are stripped before validation; nothing is left.",
+      "input": "  - . / _ ",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsWrongLength"]
+      },
+      "because": "Only formatting characters: 0 digits after normalisation."
+    },
+    {
+      "testName": "Leading plus sign",
+      "testDescription": "A sign is not a digit. (long.TryParse used to accept it, so this used to validate.)",
+      "input": "+0000356355",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsNotANumber"]
+      },
+      "because": "'+' is not a supported formatting character and not a digit."
+    },
+    {
+      "testName": "Plus sign in front of a valid number",
+      "testDescription": "A sign must never be accepted or silently dropped.",
+      "input": "+85073003328",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsNotANumber"]
+      },
+      "because": "'+' is not a digit."
+    },
+    {
+      "testName": "Trailing letter",
+      "testDescription": "Non-digit characters make the input not a number.",
+      "input": "8507300332x",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsNotANumber"]
+      },
+      "because": "'x' is not a digit."
+    },
+    {
+      "testName": "Full-width digits",
+      "testDescription": "Only ASCII digits 0-9 are digits.",
+      "input": "８５０７３００３３２８",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsNotANumber"]
+      },
+      "because": "Full-width digits are not ASCII digits."
+    },
+    {
+      "testName": "Arabic-Indic digits",
+      "testDescription": "Only ASCII digits 0-9 are digits.",
+      "input": "٨٥٠٧٣٠٠٣٣٢٨",
+      "expected": {
+        "isValid": false,
+        "errors": ["InputIsNotANumber"]
+      },
+      "because": "Arabic-Indic digits are not ASCII digits."
+    },
+    {
+      "testName": "Surrounding whitespace is trimmed",
+      "testDescription": "Leading and trailing whitespace (spaces, tabs, line breaks) is ignored.",
+      "input": "\t 85073003328 \r\n",
+      "expected": {
+        "isValid": true,
+        "errors": [],
+        "isBis": false,
+        "birthDate": "1985-07-30",
+        "birthYear": 1985,
+        "sex": "M"
+      },
+      "because": "Valid RN 85073003328 once surrounding whitespace is removed."
+    },
+    {
+      "testName": "Trailing line break is trimmed",
+      "testDescription": "A trailing newline (for example from a text file) is ignored.",
+      "input": "85073003328\n",
+      "expected": {
+        "isValid": true,
+        "errors": [],
+        "isBis": false,
+        "birthDate": "1985-07-30",
+        "birthYear": 1985,
+        "sex": "M"
+      },
+      "because": "Valid RN 85073003328 once the trailing line break is removed."
+    },
+    {
+      "testName": "Every separator mixed",
+      "testDescription": "Space, dash, dot, slash and underscore are removed anywhere in the input.",
+      "input": "85 07-30.033/28",
+      "expected": {
+        "isValid": true,
+        "errors": [],
+        "isBis": false,
+        "birthDate": "1985-07-30",
+        "birthYear": 1985,
+        "sex": "M"
+      },
+      "because": "Valid RN 85073003328 once the formatting characters are removed."
+    },
+    {
+      "testName": "Only the checksum is wrong",
+      "testDescription": "A well-formed number with wrong check digits reports exactly ChecksumIsInvalid.",
+      "input": "85073003301",
+      "expected": {
+        "isValid": false,
+        "errors": ["ChecksumIsInvalid"]
+      },
+      "because": "Date and sequence are fine; only the check digits are wrong."
+    },
+    {
+      "testName": "Only the date is wrong",
+      "testDescription": "Valid check digits but 31 February 1999 does not exist.",
+      "input": "99023100195",
+      "expected": {
+        "isValid": false,
+        "errors": ["DateIsInvalid"]
+      },
+      "because": "Check digits and sequence are fine; the date does not exist."
+    },
+    {
+      "testName": "Only the sequence number is wrong",
+      "testDescription": "Valid check digits and date but sequence 000 is not assigned for an RN.",
+      "input": "85061300079",
+      "expected": {
+        "isValid": false,
+        "errors": ["InvalidSequenceNumber"]
+      },
+      "because": "RN sequence numbers are 001-998."
+    },
+    {
+      "testName": "Wrong date and wrong sequence number",
+      "testDescription": "Errors are collected, in the fixed order checksum, date, sequence.",
+      "input": "99023100096",
+      "expected": {
+        "isValid": false,
+        "errors": ["DateIsInvalid", "InvalidSequenceNumber"]
+      },
+      "because": "Both the date and the sequence are wrong; the checksum is right."
+    },
+    {
+      "testName": "Wrong checksum and wrong sequence number",
+      "testDescription": "Errors are collected, in the fixed order checksum, date, sequence.",
+      "input": "85061399901",
+      "expected": {
+        "isValid": false,
+        "errors": ["ChecksumIsInvalid", "InvalidSequenceNumber"]
+      },
+      "because": "The check digits and the sequence (999) are wrong; the date is fine."
+    },
+    {
+      "testName": "Wrong checksum hides the date check",
+      "testDescription": "Without valid check digits the century is unknown, so the date is not evaluated.",
+      "input": "99023100101",
+      "expected": {
+        "isValid": false,
+        "errors": ["ChecksumIsInvalid"]
+      },
+      "because": "Only the checksum error is reported; the date would need the century from the checksum."
+    },
+    {
+      "testName": "Impossible month field",
+      "testDescription": "Month field 13 is outside every defined encoding.",
+      "input": "85131300130",
+      "expected": {
+        "isValid": false,
+        "errors": ["DateIsInvalid"]
+      },
+      "because": "Month 13 is not an RN month and not a BIS offset."
+    },
+    {
+      "testName": "BIS accepts sequence 000 and 999",
+      "testDescription": "BIS numbers may use any sequence number, so no sequence error is reported.",
+      "input": "87491599942",
+      "expected": {
+        "isValid": true,
+        "errors": [],
+        "isBis": true,
+        "birthDate": "1987-09-15",
+        "birthYear": 1987,
+        "sex": "M"
+      },
+      "because": "BIS: 000-999 are valid."
+    }
+  ]
+}
